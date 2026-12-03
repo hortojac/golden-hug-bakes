@@ -1,63 +1,43 @@
-// Use the published Google Forms responder URL, including forms.gle short links.
-const googleFormUrl = '';
-
-const placeholder = document.querySelector('[data-form-placeholder]');
-if (googleFormUrl) {
-  const open = document.createElement('a');
-  open.className = 'button';
-  open.href = googleFormUrl;
-  open.target = '_blank';
-  open.rel = 'noopener noreferrer';
-  open.textContent = 'Open in Google Forms';
-
-  const frameUrl = new URL(googleFormUrl);
-  if (frameUrl.hostname === 'docs.google.com' && /^\/forms\/d\/(e\/)?[^/]+\/viewform\/?$/.test(frameUrl.pathname)) {
-    frameUrl.search = '?embedded=true';
-    frameUrl.hash = '';
-    const frame = document.createElement('iframe');
-    frame.className = 'google-form';
-    frame.title = 'Golden Hug Bakes order request';
-    frame.loading = 'lazy';
-    frame.src = frameUrl.href;
-    placeholder.replaceChildren(frame, open);
-  } else {
-    placeholder.replaceChildren(open);
-  }
-}
-
-const inquiryForm = placeholder.querySelector('[data-inquiry-form]');
+const inquiryForm = document.querySelector('[data-inquiry-form]');
 if (inquiryForm) {
   const address = document.querySelector('[data-inquiry-address]').getAttribute('href');
-  inquiryForm.hidden = false;
+  const detailsInput = inquiryForm.elements.namedItem('details');
+
+  detailsInput.addEventListener('input', () => detailsInput.setCustomValidity(''));
   inquiryForm.addEventListener('submit', (event) => {
     event.preventDefault();
     const fields = new FormData(inquiryForm);
-    const name = fields.get('name').trim();
     const details = fields.get('details').trim();
-    if (!name || !details) {
-      const field = inquiryForm.elements.namedItem(!name ? 'name' : 'details');
-      field.value = '';
-      field.reportValidity();
+    if (!details) {
+      detailsInput.setCustomValidity('Enter a few details about your order.');
+      detailsInput.reportValidity();
       return;
     }
-    const lines = ['Hi Golden Hug Bakes,', '', details, '', 'Name: ' + name];
+    if (!inquiryForm.reportValidity()) return;
+
+    const lines = ['Hi Golden Hug Bakes,', '', details];
     const date = fields.get('date');
-    if (date) lines.push('Date needed: ' + date);
+    if (date) lines.push('', 'Date needed: ' + date);
+    lines.push('', 'I agree that Golden Hug Bakes may use my inquiry and reply address to respond about this order.');
     const subject = encodeURIComponent('Golden Hug Bakes order inquiry');
     const body = encodeURIComponent(lines.join('\r\n'));
     window.location.href = address + '?subject=' + subject + '&body=' + body;
   });
+  inquiryForm.hidden = false;
 }
 
 const dialog = document.querySelector('.photo-dialog');
 const modalImage = dialog.querySelector('img');
 const modalCaption = dialog.querySelector('#photo-caption');
+let photoTrigger;
 for (const link of document.querySelectorAll('.gallery-grid a')) {
   link.addEventListener('click', (event) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (typeof dialog.showModal !== 'function') return;
     event.preventDefault();
+    photoTrigger = link;
     modalImage.src = link.href;
+    modalImage.alt = link.querySelector('img').alt.replace(/^Enlarge photo of /, '');
     modalCaption.textContent = link.closest('figure').querySelector('figcaption').textContent;
     dialog.showModal();
   });
@@ -67,3 +47,5 @@ dialog.querySelector('.close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
   if (event.target === dialog) dialog.close();
 });
+
+dialog.addEventListener('close', () => photoTrigger?.focus());
